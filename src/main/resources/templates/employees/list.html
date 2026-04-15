@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Employee CRM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  TOP NAV                                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<nav class="navbar">
+    <div class="nav-brand">
+        <span class="nav-icon">⬡</span>
+        <span class="nav-title">PeopleCRM</span>
+    </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  FLASH MESSAGES                                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="flash-container">
+    <div th:if="${successMessage}" class="flash flash-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}"   class="flash flash-error"   th:text="${errorMessage}"></div>
+</div>
+
+<div class="page-wrapper">
+
+    <!-- ── PAGE HEADER ──────────────────────────────────────────── -->
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Employees  Details</h1>
+            <p class="page-subtitle">Manage your workforce.</p>
+        </div>
+        <a th:href="@{/employees/new}" class="btn btn-primary">
+            <span class="add-emp">+</span> Add Employee
+        </a>
+    </div>
+
+    <!-- ── STATS BAR ─────────────────────────────────────────────── -->
+    <div class="stats-bar">
+        <div class="stat-card">
+            <span class="stat-num" th:text="${totalCount}">0</span>
+            <span class="stat-label">Total</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-card">
+            <span class="stat-dot dot-active"></span>
+            <span class="stat-num" th:text="${activeCount}">0</span>
+            <span class="stat-label">Active</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-card">
+            <span class="stat-dot dot-leave"></span>
+            <span class="stat-num" th:text="${onLeaveCount}">0</span>
+            <span class="stat-label">On Leave</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-card">
+            <span class="stat-dot dot-inactive"></span>
+            <span class="stat-num" th:text="${inactiveCount}">0</span>
+            <span class="stat-label">Inactive</span>
+        </div>
+    </div>
+
+    <!-- ── SEARCH + FILTERS ──────────────────────────────────────── -->
+    <form th:action="@{/employees}" method="get" id="filterForm" class="filter-bar">
+        <!-- Keep sort params -->
+        <input type="hidden" name="sortField" th:value="${sortField}"/>
+        <input type="hidden" name="sortDir"   th:value="${sortDir}"/>
+        <input type="hidden" name="size"      th:value="${pageSize}"/>
+
+        <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" name="keyword" id="keyword"
+                   class="search-input" placeholder="Search by name, email, department…"
+                   th:value="${keyword}" autocomplete="off"/>
+            <button type="button" class="search-clear" onclick="clearSearch()" th:if="${keyword != null and !keyword.isEmpty()}">✕</button>
+        </div>
+
+        <select name="department" class="filter-select" onchange="document.getElementById('filterForm').submit()">
+            <option value="">All Departments</option>
+            <option th:each="dept : ${departments}"
+                    th:value="${dept}"
+                    th:text="${dept}"
+                    th:selected="${dept == department}"></option>
+        </select>
+
+        <select name="status" class="filter-select" onchange="document.getElementById('filterForm').submit()">
+            <option value="">All Statuses</option>
+            <option th:each="s : ${statuses}"
+                    th:value="${s}"
+                    th:text="${s}"
+                    th:selected="${s == status}"></option>
+        </select>
+
+        <button type="submit" class="btn btn-secondary">Search</button>
+
+        <a th:href="@{/employees}" class="btn btn-ghost"
+           th:if="${keyword != null and !keyword.isEmpty() or department != null and !department.isEmpty() or status != null and !status.isEmpty()}">
+            Clear
+        </a>
+    </form>
+
+    <!-- ── RESULTS INFO + PAGE SIZE ─────────────────────────────── -->
+    <div class="table-toolbar">
+        <span class="results-info">
+            Showing
+            <strong th:text="${employees.size()}">0</strong>
+            of
+            <strong th:text="${totalElements}">0</strong>
+            employees
+            <span th:if="${keyword != null and !keyword.isEmpty()}">
+                for &ldquo;<em th:text="${keyword}"></em>&rdquo;
+            </span>
+        </span>
+
+        <div class="page-size-wrap">
+            <label for="pageSize">Rows:</label>
+            <select id="pageSize" class="filter-select filter-select-sm" onchange="changePageSize(this.value)">
+                <option th:each="opt : ${pageSizeOptions}"
+                        th:value="${opt}"
+                        th:text="${opt}"
+                        th:selected="${opt == pageSize}"></option>
+            </select>
+        </div>
+    </div>
+
+    <!-- ── DATA TABLE ─────────────────────────────────────────────── -->
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+            <tr>
+                <!-- Column: Employee -->
+                <th class="col-employee">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='firstName',sortDir=${sortField == 'firstName' ? reverseSortDir : 'asc'})}"
+                       class="sort-link" th:classappend="${sortField == 'firstName'} ? ' sort-active' : ''">
+                        Employee
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'firstName'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Department -->
+                <th class="col-dept">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='department',sortDir=${sortField == 'department' ? reverseSortDir : 'asc'})}"
+                       class="sort-link" th:classappend="${sortField == 'department'} ? ' sort-active' : ''">
+                        Department
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'department'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Job Title -->
+                <th class="col-title">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='jobTitle',sortDir=${sortField == 'jobTitle' ? reverseSortDir : 'asc'})}"
+                       class="sort-link" th:classappend="${sortField == 'jobTitle'} ? ' sort-active' : ''">
+                        Job Title
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'jobTitle'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Salary -->
+                <th class="col-salary">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='salary',sortDir=${sortField == 'salary' ? reverseSortDir : 'desc'})}"
+                       class="sort-link" th:classappend="${sortField == 'salary'} ? ' sort-active' : ''">
+                        Salary
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'salary'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Hire Date -->
+                <th class="col-date">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='hireDate',sortDir=${sortField == 'hireDate' ? reverseSortDir : 'desc'})}"
+                       class="sort-link" th:classappend="${sortField == 'hireDate'} ? ' sort-active' : ''">
+                        Hired
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'hireDate'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Status -->
+                <th class="col-status">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField='status',sortDir=${sortField == 'status' ? reverseSortDir : 'asc'})}"
+                       class="sort-link" th:classappend="${sortField == 'status'} ? ' sort-active' : ''">
+                        Status
+                        <span class="sort-arrow"
+                              th:if="${sortField == 'status'}"
+                              th:text="${sortDir == 'asc'} ? '↑' : '↓'"></span>
+                    </a>
+                </th>
+
+                <!-- Column: Actions -->
+                <th class="col-actions">Actions</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            <!-- Empty state -->
+            <tr th:if="${employees.isEmpty()}" class="empty-row">
+                <td colspan="7">
+                    <div class="empty-state">
+                        <div class="empty-icon">◎</div>
+                        <p class="empty-title">No employees found</p>
+                        <p class="empty-sub">Try adjusting your search or filters, or add a new employee.</p>
+                        <a th:href="@{/employees/new}" class="btn btn-primary">+ Add Employee</a>
+                    </div>
+                </td>
+            </tr>
+
+            <!-- Data rows -->
+            <tr th:each="emp, iterStat : ${employees}" class="data-row"
+                th:classappend="${iterStat.odd} ? ' row-odd' : ' row-even'">
+
+                <!-- Employee avatar + name + email -->
+                <td class="col-employee">
+                    <div class="emp-cell">
+                        <div class="avatar" th:text="${emp.initials}"></div>
+                        <div class="emp-info">
+                            <a th:href="@{/employees/{id}(id=${emp.id})}" class="emp-name"
+                               th:text="${emp.fullName}">Name</a>
+                            <span class="emp-email" th:text="${emp.email}">email</span>
+                        </div>
+                    </div>
+                </td>
+
+                <td th:text="${emp.department}" class="col-dept"></td>
+                <td th:text="${emp.jobTitle}"   class="col-title"></td>
+
+                <td class="col-salary">
+                    <span th:if="${emp.salary != null}"
+                          th:text="${'$' + #numbers.formatDecimal(emp.salary, 1, 'COMMA', 0, 'POINT')}"></span>
+                    <span th:unless="${emp.salary != null}" class="text-muted">—</span>
+                </td>
+
+                <td class="col-date">
+                    <span th:if="${emp.hireDate != null}"
+                          th:text="${#temporals.format(emp.hireDate, 'MMM dd, yyyy')}"></span>
+                    <span th:unless="${emp.hireDate != null}" class="text-muted">—</span>
+                </td>
+
+                <td class="col-status">
+                    <span class="badge" th:classappend="${emp.statusBadgeClass}"
+                          th:text="${emp.status.replace('_',' ')}">ACTIVE</span>
+                </td>
+
+                <!-- Action buttons -->
+                <td class="col-actions">
+                    <div class="action-wrap">
+                        <a th:href="@{/employees/{id}(id=${emp.id})}"
+                           class="action-btn action-view" title="View">👁</a>
+                        <a th:href="@{/employees/{id}/edit(id=${emp.id})}"
+                           class="action-btn action-edit" title="Edit">✎</a>
+                        <button type="button"
+                                class="action-btn action-delete"
+                                title="Delete"
+                                th:data-id="${emp.id}"
+                                th:data-name="${emp.fullName}"
+                                onclick="confirmDelete(this.getAttribute('data-id'), this.getAttribute('data-name'))">✕</button>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── PAGINATION ─────────────────────────────────────────────── -->
+    <div class="pagination-bar" th:if="${totalPages > 1}">
+        <div class="page-info">
+            Page <strong th:text="${currentPage + 1}">1</strong>
+            of <strong th:text="${totalPages}">1</strong>
+        </div>
+
+        <div class="page-btns">
+            <!-- First -->
+            <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=0,size=${pageSize},sortField=${sortField},sortDir=${sortDir})}"
+               class="page-btn" th:classappend="${currentPage == 0} ? ' disabled' : ''">«</a>
+
+            <!-- Prev -->
+            <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=${currentPage - 1},size=${pageSize},sortField=${sortField},sortDir=${sortDir})}"
+               class="page-btn" th:classappend="${currentPage == 0} ? ' disabled' : ''">‹</a>
+
+            <!-- Numbered pages (show up to 7 around current) -->
+            <th:block th:with="
+                startPage=${T(java.lang.Math).max(0, currentPage - 3)},
+                endPage=${T(java.lang.Math).min(totalPages - 1, currentPage + 3)}">
+                <th:block th:each="i : ${#numbers.sequence(startPage, endPage)}">
+                    <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=${i},size=${pageSize},sortField=${sortField},sortDir=${sortDir})}"
+                       class="page-btn"
+                       th:classappend="${i == currentPage} ? ' page-btn-active' : ''"
+                       th:text="${i + 1}">1</a>
+                </th:block>
+            </th:block>
+
+            <!-- Next -->
+            <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=${currentPage + 1},size=${pageSize},sortField=${sortField},sortDir=${sortDir})}"
+               class="page-btn" th:classappend="${currentPage + 1 == totalPages} ? ' disabled' : ''">›</a>
+
+            <!-- Last -->
+            <a th:href="@{/employees(keyword=${keyword},department=${department},status=${status},page=${totalPages - 1},size=${pageSize},sortField=${sortField},sortDir=${sortDir})}"
+               class="page-btn" th:classappend="${currentPage + 1 == totalPages} ? ' disabled' : ''">»</a>
+        </div>
+    </div>
+
+</div><!-- end page-wrapper -->
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  DELETE CONFIRM MODAL                                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div id="deleteModal" class="modal-overlay" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-icon">⚠</div>
+        <h3 class="modal-title">Delete Employee?</h3>
+        <p class="modal-body">You are about to delete <strong id="deleteEmployeeName"></strong>. This action cannot be undone.</p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+            <a id="deleteConfirmLink" href="#" class="btn btn-danger">Delete</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function confirmDelete(id, name) {
+        document.getElementById('deleteEmployeeName').textContent = name;
+        document.getElementById('deleteConfirmLink').href = '/employees/' + id + '/delete';
+        document.getElementById('deleteModal').classList.add('modal-visible');
+    }
+    function closeModal() {
+        document.getElementById('deleteModal').classList.remove('modal-visible');
+    }
+    function changePageSize(size) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('size', size);
+        url.searchParams.set('page', '0');
+        window.location.href = url.toString();
+    }
+    function clearSearch() {
+        document.getElementById('keyword').value = '';
+        document.getElementById('filterForm').submit();
+    }
+    // Auto-dismiss flash messages
+    setTimeout(() => {
+        document.querySelectorAll('.flash').forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(-10px)';
+            setTimeout(() => el.remove(), 400);
+        });
+    }, 4000);
+    // Keyboard shortcut: / to focus search
+    document.addEventListener('keydown', e => {
+        if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+            e.preventDefault();
+            document.getElementById('keyword').focus();
+        }
+    });
+</script>
+</body>
+</html>

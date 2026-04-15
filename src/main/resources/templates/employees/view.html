@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${employee.fullName} + ' — PeopleCRM'">Employee — PeopleCRM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-brand">
+        <a th:href="@{/employees}" class="nav-brand-link">
+            <span class="nav-icon">⬡</span>
+            <span class="nav-title">PeopleCRM</span>
+        </a>
+    </div>
+    <div class="nav-actions">
+        <a th:href="@{/employees}" class="btn btn-ghost btn-sm">← Back to List</a>
+    </div>
+</nav>
+
+<div class="page-wrapper page-wrapper-narrow">
+
+    <nav class="breadcrumb">
+        <a th:href="@{/employees}">Employees</a>
+        <span class="bc-sep">›</span>
+        <span th:text="${employee.fullName}">Name</span>
+    </nav>
+
+    <!-- Profile header card -->
+    <div class="profile-header">
+        <div class="avatar avatar-lg" th:text="${employee.initials}">JA</div>
+        <div class="profile-info">
+            <h2 class="profile-name" th:text="${employee.fullName}">Full Name</h2>
+            <p class="profile-title" th:text="${employee.jobTitle}">Job Title</p>
+            <div class="profile-meta">
+                <span class="meta-item" th:text="${employee.department}">Department</span>
+                <span class="meta-sep">·</span>
+                <span class="badge" th:classappend="${employee.statusBadgeClass}"
+                      th:text="${employee.status.replace('_',' ')}">ACTIVE</span>
+            </div>
+        </div>
+        <div class="profile-actions">
+            <a th:href="@{/employees/{id}/edit(id=${employee.id})}" class="btn btn-secondary">Edit</a>
+            <button type="button" class="btn btn-danger"
+                    th:data-id="${employee.id}"
+                    th:data-name="${employee.fullName}"
+                    onclick="confirmDelete(this.getAttribute('data-id'), this.getAttribute('data-name'))">Delete</button>
+        </div>
+    </div>
+
+    <!-- Detail cards grid -->
+    <div class="detail-grid">
+
+        <div class="detail-card">
+            <h4 class="detail-card-title">Contact</h4>
+            <div class="detail-rows">
+                <div class="detail-row">
+                    <span class="detail-key">Email</span>
+                    <a class="detail-val detail-link" th:href="|mailto:${employee.email}|"
+                       th:text="${employee.email}">email</a>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-key">Phone</span>
+                    <span class="detail-val" th:text="${employee.phone ?: '—'}">phone</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="detail-card">
+            <h4 class="detail-card-title">Employment</h4>
+            <div class="detail-rows">
+                <div class="detail-row">
+                    <span class="detail-key">Department</span>
+                    <span class="detail-val" th:text="${employee.department}">dept</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-key">Job Title</span>
+                    <span class="detail-val" th:text="${employee.jobTitle}">title</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-key">Hire Date</span>
+                    <span class="detail-val"
+                          th:text="${employee.hireDate != null ? #temporals.format(employee.hireDate,'MMM dd, yyyy') : '—'}">date</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="detail-card">
+            <h4 class="detail-card-title">Compensation</h4>
+            <div class="detail-rows">
+                <div class="detail-row">
+                    <span class="detail-key">Annual Salary</span>
+                    <span class="detail-val salary-display"
+                          th:text="${employee.salary != null ? '$' + #numbers.formatDecimal(employee.salary,1,'COMMA',0,'POINT') : '—'}">salary</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="detail-card">
+            <h4 class="detail-card-title">Record</h4>
+            <div class="detail-rows">
+                <div class="detail-row">
+                    <span class="detail-key">Employee ID</span>
+                    <span class="detail-val mono" th:text="'#' + ${employee.id}">ID</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-key">Created</span>
+                    <span class="detail-val"
+                          th:text="${employee.createdAt != null ? #temporals.format(employee.createdAt,'MMM dd, yyyy') : '—'}">created</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-key">Last Updated</span>
+                    <span class="detail-val"
+                          th:text="${employee.updatedAt != null ? #temporals.format(employee.updatedAt,'MMM dd, yyyy HH:mm') : '—'}">updated</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="deleteModal" class="modal-overlay" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-icon">⚠</div>
+        <h3 class="modal-title">Delete Employee?</h3>
+        <p class="modal-body">You are about to delete <strong id="deleteEmployeeName"></strong>. This action cannot be undone.</p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+            <a id="deleteConfirmLink" href="#" class="btn btn-danger">Delete</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function confirmDelete(id, name) {
+        document.getElementById('deleteEmployeeName').textContent = name;
+        document.getElementById('deleteConfirmLink').href = '/employees/' + id + '/delete';
+        document.getElementById('deleteModal').classList.add('modal-visible');
+    }
+    function closeModal() {
+        document.getElementById('deleteModal').classList.remove('modal-visible');
+    }
+</script>
+</body>
+</html>
